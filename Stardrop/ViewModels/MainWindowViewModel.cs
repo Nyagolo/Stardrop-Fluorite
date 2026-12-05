@@ -42,6 +42,11 @@ namespace Stardrop.ViewModels
         private DataGridPathGroupDescription _customCategoryRootGrouping = new DataGridPathGroupDescription(nameof(Mod.CustomCategoryRoot));
         private readonly DataGridPathGroupDescription _customCategorySubGrouping = GroupDirectModsFirst(nameof(Mod.CustomCategorySub));
         private readonly DataGridPathGroupDescription _customCategoryThirdGrouping = GroupDirectModsFirst(nameof(Mod.CustomCategoryThird));
+        private static readonly CompareInfo FolderNameComparison = CultureInfo.GetCultureInfo("zh-CN").CompareInfo;
+        private static readonly DataGridSortDescription FolderOrder = DataGridSortDescription.FromComparer(
+            Comparer<Mod>.Create(CompareFolderGroups));
+        private static readonly DataGridSortDescription RootFolderOrder = DataGridSortDescription.FromPath(
+            nameof(Mod.RootPath), ListSortDirection.Ascending, Comparer<string>.Create(CompareFolderNames));
 
         private string _dragOverColor = "#ff9f2a";
         public string DragOverColor { get { return _dragOverColor; } set { this.RaiseAndSetIfChanged(ref _dragOverColor, value); } }
@@ -78,6 +83,41 @@ namespace Stardrop.ViewModels
         private bool _showUpdatableMods;
         // Refreshes the counts as well as the grid, as this now widens the source scope both of them read
         public bool ShowUpdatableMods { get { return _showUpdatableMods; } set { _showUpdatableMods = value; UpdateFilter(); RefreshModCounts(); } }
+        private bool _onlyRecentInstalls;
+        public bool OnlyRecentInstalls
+        {
+            get => _onlyRecentInstalls;
+            set
+            {
+                if (value != _onlyRecentInstalls && Program.settings.ModGroupingMethod != ModGrouping.Custom)
+                {
+                    this.RaiseAndSetIfChanged(ref _onlyRecentInstalls, value);
+                    UpdateFilter();
+                }
+            }
+        }
+
+        private int _recentInstallRangeIndex;
+        public int RecentInstallRangeIndex
+        {
+            get => _recentInstallRangeIndex;
+            set
+            {
+                if (value is < 0 or > 2 || value == _recentInstallRangeIndex)
+                {
+                    return;
+                }
+
+                this.RaiseAndSetIfChanged(ref _recentInstallRangeIndex, value);
+                if (OnlyRecentInstalls)
+                {
+                    UpdateFilter();
+                }
+            }
+        }
+
+        private int RecentInstallDays => RecentInstallRangeIndex switch { 1 => 3, 2 => 7, _ => 1 };
+
         private ModSourceFilter _modSourceFilter = ModSourceFilter.ActiveProfile;
         public ModSourceFilter ModSourceFilter { get { return _modSourceFilter; } set { _modSourceFilter = value; UpdateFilter(); RefreshModCounts(); } }
         private bool _hasCollectionMods;
@@ -1554,6 +1594,11 @@ namespace Stardrop.ViewModels
         internal void UpdateDataGridGrouping()
         {
             ShowCategoryManagement = Program.settings.ModGroupingMethod == ModGrouping.Custom;
+            if (ShowCategoryManagement)
+            {
+                this.RaiseAndSetIfChanged(ref _onlyRecentInstalls, false, nameof(OnlyRecentInstalls));
+            }
+
             if (DataView is not null)
             {
                 var desiredGroupings = new List<DataGridPathGroupDescription>();
@@ -1693,6 +1738,12 @@ namespace Stardrop.ViewModels
                 return false;
             }
 
+            if (OnlyRecentInstalls && Program.settings.ModGroupingMethod != ModGrouping.Custom
+                && (mod.InstallTimestamp is not DateTime installedAt || installedAt < DateTime.Now.AddDays(-RecentInstallDays)))
+            {
+                return false;
+            }
+
             if (String.IsNullOrEmpty(_filterText) || _columnFilter is null || !_columnFilter.Any())
             {
                 return true;
@@ -1772,29 +1823,81 @@ namespace Stardrop.ViewModels
 
         private void HandleModGroupingSorting()
         {
-            switch (Program.settings.ModGroupingMethod)
+            var sorts = DataView.SortDescriptions;
+            var mode = Program.settings.ModGroupingMethod;
+            if (mode != ModGrouping.Folder)
             {
-                case ModGrouping.None:
-                    break;
-                case ModGrouping.Folder:
-                    if (DataView.SortDescriptions.Any(d => d.PropertyPath == nameof(Mod.Path)) is false)
-                    {
-                        DataView.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(Mod.Path), ListSortDirection.Ascending));
-                    }
-                    break;
-                case ModGrouping.FolderCondensed:
-                    if (DataView.SortDescriptions.Any(d => d.PropertyPath == nameof(Mod.RootPath)) is false)
-                    {
-                        DataView.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(Mod.RootPath), ListSortDirection.Ascending));
-                    }
-                    break;
-                case ModGrouping.ContentPack:
-                    if (DataView.SortDescriptions.Any(d => d.PropertyPath == nameof(Mod.FrameworkID)) is false)
-                    {
-                        DataView.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(Mod.FrameworkID), ListSortDirection.Ascending));
-                    }
-                    break;
+                sorts.Remove(FolderOrder);
             }
+            if (mode != ModGrouping.FolderCondensed)
+            {
+                sorts.Remove(RootFolderOrder);
+            }
+
+            // Avalonia creates groups in row order. Sort by folder first, then apply the
+            // user's column sorting to rows that share the same displayed folder.
+            if (mode == ModGrouping.Folder && !sorts.Contains(FolderOrder))
+            {
+                sorts.Insert(0, FolderOrder);
+            }
+            else if (mode == ModGrouping.FolderCondensed && !sorts.Contains(RootFolderOrder))
+            {
+                sorts.Insert(0, RootFolderOrder);
+            }
+            else if (mode == ModGrouping.ContentPack && !sorts.Any(d => d.PropertyPath == nameof(Mod.FrameworkID)))
+            {
+                sorts.Add(DataGridSortDescription.FromPath(nameof(Mod.FrameworkID), ListSortDirection.Ascending));
+            }
+        }
+
+        private static int CompareFolderGroups(Mod? left, Mod? right)
+        {
+            var leftParts = left?.FolderGroupParts ?? Array.Empty<string>();
+            var rightParts = right?.FolderGroupParts ?? Array.Empty<string>();
+            for (var level = 0; level < Math.Min(leftParts.Length, rightParts.Length); level++)
+            {
+                var order = CompareFolderNames(leftParts[level], rightParts[level]);
+                if (order != 0)
+                {
+                    return order;
+                }
+            }
+
+            return leftParts.Length.CompareTo(rightParts.Length);
+        }
+
+        private static int CompareFolderNames(string? left, string? right)
+        {
+            var ordinal = String.CompareOrdinal(left, right);
+            if (ordinal == 0)
+            {
+                return 0;
+            }
+
+            var priority = FolderNamePriority(left).CompareTo(FolderNamePriority(right));
+            if (priority != 0)
+            {
+                return priority;
+            }
+
+            var localized = FolderNameComparison.Compare(left, right, CompareOptions.IgnoreCase);
+            return localized != 0 ? localized : ordinal;
+        }
+
+        private static int FolderNamePriority(string? name)
+        {
+            var label = name.AsSpan().TrimStart();
+            if (label.IsEmpty)
+            {
+                return 2;
+            }
+
+            return label[0] switch
+            {
+                '[' or '［' or '【' => 0,
+                >= '\u3400' and <= '\u9FFF' or >= '\uF900' and <= '\uFAFF' => 1,
+                _ => 2
+            };
         }
     }
 }
