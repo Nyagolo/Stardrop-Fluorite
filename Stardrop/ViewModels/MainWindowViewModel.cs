@@ -18,6 +18,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -35,7 +36,7 @@ namespace Stardrop.ViewModels
         private bool ShowMainMenu { get; set; } = true;
         private bool ShowWindowMenu { get; set; } = true;
 
-        private DataGridPathGroupDescription _modPathGrouping = new DataGridPathGroupDescription(nameof(Mod.Path));
+        private readonly List<FolderGroupDescription> _folderGroupings = new() { new(isRoot: true) };
         private DataGridPathGroupDescription _rootPathGrouping = new DataGridPathGroupDescription(nameof(Mod.RootPath));
         private DataGridPathGroupDescription _frameworkGrouping = new DataGridPathGroupDescription(nameof(Mod.FrameworkID));
         private DataGridPathGroupDescription _customCategoryRootGrouping = new DataGridPathGroupDescription(nameof(Mod.CustomCategoryRoot));
@@ -130,6 +131,12 @@ namespace Stardrop.ViewModels
         public bool ShowSaveProfileChanges { get { return _showSaveProfileChanges; } set { this.RaiseAndSetIfChanged(ref _showSaveProfileChanges, value); } }
         private bool _showSaveProfileChanges;
         public bool AreModGroupsEnabled { get { return _areModGroupsEnabled; } set { this.RaiseAndSetIfChanged(ref _areModGroupsEnabled, value); } }
+        private bool _showCategoryManagement = Program.settings.ModGroupingMethod == ModGrouping.Custom;
+        public bool ShowCategoryManagement
+        {
+            get => _showCategoryManagement;
+            private set => this.RaiseAndSetIfChanged(ref _showCategoryManagement, value);
+        }
         private bool _areModGroupsEnabled = Program.settings.ModGroupingMethod != ModGrouping.None;
         public bool ShowModThumbnails { get { return _showModThumbnails; } set { this.RaiseAndSetIfChanged(ref _showModThumbnails, value); } }
         /// <summary>
@@ -833,6 +840,8 @@ namespace Stardrop.ViewModels
             // Cache the local data
             File.WriteAllText(Pathing.GetDataCachePath(), JsonSerializer.Serialize(localDataCache, new JsonSerializerOptions() { WriteIndented = true }));
 
+            SetFolderGroupingPaths(discoveredMods);
+
             using (DataView?.DeferRefresh())
             {
                 _mods.ReplaceAll(discoveredMods);
@@ -844,6 +853,37 @@ namespace Stardrop.ViewModels
             if (Program.settings.ShowModThumbnails)
             {
                 UpdateThumbnails();
+            }
+        }
+
+        private static void SetFolderGroupingPaths(List<Mod> discoveredMods)
+        {
+            // Include all descendants in each folder's count. Search and profile filters run later.
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var mod in discoveredMods)
+            {
+                for (var folder = mod.Path; folder.Length > 0; folder = Path.GetDirectoryName(folder) ?? String.Empty)
+                {
+                    counts[folder] = counts.GetValueOrDefault(folder) + 1;
+                }
+            }
+
+            foreach (var mod in discoveredMods.Where(mod => !mod.ShowInRootFolderGroup))
+            {
+                var folder = mod.Path;
+                while (folder.Length > 0 && counts[folder] == 1)
+                {
+                    var parent = Path.GetDirectoryName(folder) ?? String.Empty;
+                    if (parent.Length == 0 && mod.IsFromCollection)
+                    {
+                        // Keep the collection's top-level group even if it contains only one mod.
+                        break;
+                    }
+
+                    folder = parent;
+                }
+
+                mod.SetFolderGroupingPath(folder);
             }
         }
 
@@ -1487,15 +1527,45 @@ namespace Stardrop.ViewModels
             return grouping;
         }
 
+        private sealed class FolderGroupDescription : DataGridPathGroupDescription
+        {
+            internal FolderGroupDescription(bool isRoot) : base(nameof(Mod.Path))
+            {
+                if (!isRoot)
+                {
+                    // Match custom categories: show the parent's own mods before its child folders.
+                    GroupKeys.Add(Mod.DirectCategoryGroup);
+                }
+            }
+
+            public override object GroupKeyFromItem(object item, int level, CultureInfo culture)
+            {
+                var mod = (Mod)item;
+                if (mod.ShowInRootFolderGroup)
+                {
+                    return level == 0 ? Mod.ModsRootFolderGroup : Mod.DirectCategoryGroup;
+                }
+
+                var parts = mod.FolderGroupParts;
+                return level < parts.Length ? parts[level] : Mod.DirectCategoryGroup;
+            }
+        }
+
         internal void UpdateDataGridGrouping()
         {
+            ShowCategoryManagement = Program.settings.ModGroupingMethod == ModGrouping.Custom;
             if (DataView is not null)
             {
                 var desiredGroupings = new List<DataGridPathGroupDescription>();
                 switch (Program.settings.ModGroupingMethod)
                 {
                     case ModGrouping.Folder:
-                        desiredGroupings.Add(_modPathGrouping);
+                        var folderDepth = Mods.Count == 0 ? 1 : Mods.Max(mod => mod.ShowInRootFolderGroup ? 1 : mod.FolderGroupParts.Length);
+                        while (_folderGroupings.Count < folderDepth)
+                        {
+                            _folderGroupings.Add(new FolderGroupDescription(isRoot: false));
+                        }
+                        desiredGroupings.AddRange(_folderGroupings.Take(folderDepth));
                         break;
                     case ModGrouping.FolderCondensed:
                         desiredGroupings.Add(_rootPathGrouping);
@@ -1641,7 +1711,7 @@ namespace Stardrop.ViewModels
                     switch (Program.settings.ModGroupingMethod)
                     {
                         case ModGrouping.Folder:
-                            if (mod.Path.Replace(" ", String.Empty).Contains(filterTextNoWhitespace, StringComparison.OrdinalIgnoreCase) is true)
+                            if (mod.FolderGroupingPath.Replace(" ", String.Empty).Contains(filterTextNoWhitespace, StringComparison.OrdinalIgnoreCase) is true)
                             {
                                 return true;
                             }
@@ -1667,7 +1737,9 @@ namespace Stardrop.ViewModels
                     {
                         case ModGrouping.Folder:
                         case ModGrouping.FolderCondensed:
-                            if (mod.RootPath is not null && mod.RootPath.Replace(" ", String.Empty).Contains(filterTextNoWhitespace, StringComparison.OrdinalIgnoreCase) is true)
+                            var rootGroup = Program.settings.ModGroupingMethod == ModGrouping.Folder && mod.ShowInRootFolderGroup
+                                ? mod.FolderGroupingPath : mod.RootPath;
+                            if (rootGroup is not null && rootGroup.Replace(" ", String.Empty).Contains(filterTextNoWhitespace, StringComparison.OrdinalIgnoreCase) is true)
                             {
                                 return true;
                             }

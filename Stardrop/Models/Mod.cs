@@ -53,8 +53,40 @@ namespace Stardrop.Models
         private string _suggestedVersion { get; set; }
         public string SuggestedVersion { get { return _suggestedVersion; } set { _suggestedVersion = value; NotifyPropertyChanged(nameof(SuggestedVersion)); NotifyPropertyChanged(nameof(ParsedStatus)); NotifyPropertyChanged(nameof(InstallStatus)); NotifyPropertyChanged(nameof(HasNewerVersion)); NotifyPropertyChanged(nameof(IsUpdateIgnored)); NotifyPropertyChanged(nameof(HasAvailableUpdate)); NotifyPropertyChanged(nameof(HasActionableStatus)); NotifyPropertyChanged(nameof(HasChangelog)); NotifyPropertyChanged(nameof(IgnoreUpdateText)); } }
         public string Name { get; set; }
-        public string Path { get { return _path; } set { _path = value; RootPath = GetRootPath(value); } } // Whole mod path inside installed mods path for grouping mod components in the same mod
+        public string Path
+        {
+            get => _path;
+            set
+            {
+                _path = value;
+                RootPath = GetRootPath(value);
+                SetFolderGroupingPath(_isInModsRoot ? String.Empty : value);
+            }
+        }
         private string _path { get; set; }
+        internal string[] FolderGroupParts { get; private set; } = Array.Empty<string>();
+        private bool _isInModsRoot;
+        private string _folderGroupingPath = String.Empty;
+        internal bool ShowInRootFolderGroup => FolderGroupParts.Length == 0;
+        internal static readonly object ModsRootFolderGroup = new ModsRootFolderKey();
+        internal string FolderGroupingPath => ShowInRootFolderGroup ? ModsRootFolderGroup.ToString()! : _folderGroupingPath;
+
+        internal void SetFolderGroupingPath(string path)
+        {
+            if (path == _folderGroupingPath)
+            {
+                return;
+            }
+
+            _folderGroupingPath = path;
+            FolderGroupParts = path.Length == 0 ? Array.Empty<string>() : path.Split(System.IO.Path.DirectorySeparatorChar);
+        }
+
+        private sealed class ModsRootFolderKey
+        {
+            public override string ToString() => Program.translation.Get("ui.main_window.labels.mods_root_folder");
+        }
+
         public string RootPath { get; private set; } // Root mod path inside installed mods path for grouping mod components in the same mod
         public string ManifestFilePath { get { return ModFileInfo.FullName; } }
         public string Description { get; set; }
@@ -385,7 +417,9 @@ namespace Stardrop.Models
         private string ComputeModPath(FileInfo modFileInfo)
         {
             // Set whole mod path for grouping with other mods from the same mod.
-            var modNamePath = GetPathUnderRoot(modFileInfo.DirectoryName, Program.settings.ModFolderPath) ?? GetPathUnderRoot(modFileInfo.DirectoryName, Pathing.GetCollectionsFolderPath());
+            var relativeModsPath = GetPathUnderRoot(modFileInfo.DirectoryName, Program.settings.ModFolderPath);
+            _isInModsRoot = !String.IsNullOrEmpty(relativeModsPath) && !relativeModsPath.Contains(System.IO.Path.DirectorySeparatorChar);
+            var modNamePath = relativeModsPath ?? GetPathUnderRoot(modFileInfo.DirectoryName, Pathing.GetCollectionsFolderPath());
 
             // Grouped as unknown rather than thrown over. This runs from the constructor, so throwing takes down
             // whatever was building the mod, which for an install is the whole archive

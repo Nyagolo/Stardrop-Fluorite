@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
 using Stardrop.Models;
+using Stardrop.Models.Data.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -194,16 +195,14 @@ namespace Stardrop.Views
                 header.ClearValue(DataGridRowGroupHeader.FocusableProperty);
             }
             header.Classes.Set(directCategoryClass, isDirectCategory);
-            var startsSubcategories = !isDirectCategory && group is not null
-                && ParentGroup?.GetValue(group) is DataGridCollectionViewGroup parent
-                && parent.Items.Count > 1
-                && parent.Items[0] is DataGridCollectionViewGroup direct
-                && ReferenceEquals(direct.Key, Mod.DirectCategoryGroup) && direct.ItemCount > 0
-                && ReferenceEquals(parent.Items[1], group);
-            if (startsSubcategories != header.Classes.Contains(BoundaryClass))
+            var parent = group is null ? null : ParentGroup?.GetValue(group) as DataGridCollectionViewGroup;
+            var hasBoundary = Program.settings.ModGroupingMethod is (ModGrouping.Folder or ModGrouping.Custom)
+                && !isDirectCategory && group is not null && parent is not null
+                && HeaderOwners.TryGetValue(header, out var grid) && FollowsExpandedSubfolders(grid, parent, group);
+            if (hasBoundary != header.Classes.Contains(BoundaryClass))
             {
-                header.Classes.Set(BoundaryClass, startsSubcategories);
-                if (startsSubcategories)
+                header.Classes.Set(BoundaryClass, hasBoundary);
+                if (hasBoundary)
                 {
                     header.TemplateApplied += CategoryBoundaryTemplateApplied;
                 }
@@ -211,8 +210,19 @@ namespace Stardrop.Views
                 {
                     header.TemplateApplied -= CategoryBoundaryTemplateApplied;
                 }
-                SetBoundaryLine(header.GetVisualChildren().OfType<Grid>().FirstOrDefault(), startsSubcategories);
             }
+            SetBoundaryLine(header.GetVisualChildren().OfType<Grid>().FirstOrDefault(), hasBoundary);
+        }
+
+        private static bool FollowsExpandedSubfolders(DataGrid grid, DataGridCollectionViewGroup parent, DataGridCollectionViewGroup group)
+        {
+            var previous = parent.Items.OfType<DataGridCollectionViewGroup>()
+                .TakeWhile(candidate => !ReferenceEquals(candidate, group)).LastOrDefault();
+            return previous is not null
+                && previous.Items.OfType<DataGridCollectionViewGroup>().Any(child => child.ItemCount > 0
+                    && !ReferenceEquals(child.Key, Mod.DirectCategoryGroup))
+                && GetGroupInfo!.Invoke(grid, new object[] { previous }) is object info
+                && IsGroupExpanded!.GetValue(info) is true;
         }
 
         private static void CategoryBoundaryTemplateApplied(object? sender, TemplateAppliedEventArgs args) =>
@@ -230,7 +240,7 @@ namespace Stardrop.Views
                 line = new Border
                 {
                     Name = "CategoryBoundaryLine",
-                    Height = 2,
+                    Height = 3,
                     VerticalAlignment = VerticalAlignment.Top,
                     IsHitTestVisible = false,
                     ZIndex = 1
@@ -258,7 +268,9 @@ namespace Stardrop.Views
                 {
                     continue;
                 }
-                var path = prefix + Convert.ToString(group.Key);
+                // Keep the virtual root distinct from a real folder with the same translated label.
+                var path = ReferenceEquals(group.Key, Mod.ModsRootFolderGroup)
+                    ? "\0" : prefix + Convert.ToString(group.Key);
                 yield return (path, group);
                 foreach (var child in RealGroups(group.Items, path + CustomCategoryStore.Separator))
                 {

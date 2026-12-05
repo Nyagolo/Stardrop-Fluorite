@@ -1013,7 +1013,7 @@ namespace Stardrop.Views
                 case ModGrouping.None:
                     break;
                 case ModGrouping.Folder:
-                    filterText = selectedMod.Path;
+                    filterText = selectedMod.FolderGroupingPath;
                     break;
                 case ModGrouping.FolderCondensed:
                     filterText = selectedMod.RootPath;
@@ -1085,11 +1085,15 @@ namespace Stardrop.Views
                 return;
             }
 
-            var items = new List<MenuItem>();
+            moveToGroupItem.IsVisible = Program.settings.ModGroupingMethod is ModGrouping.Folder or ModGrouping.FolderCondensed;
+            if (!moveToGroupItem.IsVisible)
+            {
+                moveToGroupItem.Items = Array.Empty<MenuItem>();
+                return;
+            }
 
-            if (mod is null
-                || mod.IsFromCollection
-                || Program.settings.ModGroupingMethod is not (ModGrouping.Folder or ModGrouping.FolderCondensed))
+            var items = new List<MenuItem>();
+            if (mod is null || mod.IsFromCollection)
             {
                 items.Add(new MenuItem
                 {
@@ -1118,6 +1122,13 @@ namespace Stardrop.Views
                 .FirstOrDefault(item => (item.Tag as string) == "custom-category");
             if (customCategoryItem is null)
             {
+                return;
+            }
+
+            customCategoryItem.IsVisible = Program.settings.ModGroupingMethod is not (ModGrouping.Folder or ModGrouping.FolderCondensed);
+            if (!customCategoryItem.IsVisible)
+            {
+                customCategoryItem.Items = Array.Empty<MenuItem>();
                 return;
             }
 
