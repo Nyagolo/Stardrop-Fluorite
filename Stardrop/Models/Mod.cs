@@ -359,6 +359,7 @@ namespace Stardrop.Models
         private string? _customCategoryThird;
         internal bool HasThirdCustomCategoryLevel => _customCategoryThird is not null;
         public object CustomCategoryThird => (object?)_customCategoryThird ?? DirectCategoryGroup;
+        internal string[] CustomCategoryParts { get; private set; } = Array.Empty<string>();
 
         private sealed class DirectCategoryKey
         {
@@ -606,10 +607,11 @@ namespace Stardrop.Models
         /// </summary>
         private void UpdateCustomCategoryTree()
         {
-            var parts = (_customCategory ?? String.Empty).Split(CustomCategoryStore.Separator, 3);
+            var parts = (_customCategory ?? String.Empty).Split(CustomCategoryStore.Separator);
+            CustomCategoryParts = parts;
             _customCategoryRoot = parts[0];
             _customCategorySub = parts.Length > 1 ? parts[1] : null;
-            _customCategoryThird = parts.Length > 2 ? parts[2] : null;
+            _customCategoryThird = parts.Length > 2 ? String.Join(CustomCategoryStore.Separator.ToString(), parts, 2, parts.Length - 2) : null;
 
             NotifyPropertyChanged(nameof(CustomCategoryRoot));
             NotifyPropertyChanged(nameof(CustomCategorySub));

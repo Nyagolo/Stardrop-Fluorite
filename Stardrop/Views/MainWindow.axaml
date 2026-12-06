@@ -476,6 +476,16 @@
 			<Button Name="saveConfigsToProfile" Content="{i18n:Translate ui.main_window.buttons.save_configs}" VerticalAlignment="Center" Margin="5 0 0 0" Foreground="{DynamicResource ThemeForegroundBrush}" Background="Transparent" BorderBrush="{DynamicResource HighlightBrush}"/>
 			<Button Name="saveProfileChanges" IsVisible="{Binding ShowSaveProfileChanges}" Content="{i18n:Translate ui.main_window.buttons.save_profile}" VerticalAlignment="Center" Margin="5 0 0 0" Foreground="{DynamicResource ThemeForegroundBrush}" Background="Transparent" BorderBrush="{DynamicResource HighlightBrush}"/>
 			<Button Name="batchCategoryButton" Content="{i18n:Translate ui.main_window.buttons.batch_category}" Click="BatchCategory_Click" IsVisible="{Binding ShowCategoryManagement}" VerticalAlignment="Center" Margin="5 0 0 0" Foreground="{DynamicResource ThemeForegroundBrush}" Background="Transparent" BorderBrush="{DynamicResource HighlightBrush}"/>
+			<Button Name="copyCategoryButton" Content="{i18n:Translate ui.main_window.buttons.copy_categories}" IsVisible="{Binding ShowCategoryManagement}"
+				VerticalAlignment="Center" Margin="5 0 0 0" Foreground="{DynamicResource ThemeForegroundBrush}" Background="Transparent" BorderBrush="{DynamicResource HighlightBrush}">
+				<Button.Flyout>
+					<MenuFlyout>
+						<MenuItem Header="{i18n:Translate ui.settings_window.mod_grouping.folder}" Tag="Folder" Click="CopyCategories_Click"/>
+						<MenuItem Header="{i18n:Translate ui.settings_window.mod_grouping.folder_condensed}" Tag="FolderCondensed" Click="CopyCategories_Click"/>
+						<MenuItem Header="{i18n:Translate ui.settings_window.mod_grouping.content_pack}" Tag="ContentPack" Click="CopyCategories_Click"/>
+					</MenuFlyout>
+				</Button.Flyout>
+			</Button>
 			<Grid>
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="Auto" />

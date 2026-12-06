@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Stardrop.Models.Data.Enums;
 
 namespace Stardrop.Models
 {
@@ -20,6 +21,10 @@ namespace Stardrop.Models
         public List<string> Categories { get; set; } = new List<string>();
 
         public Dictionary<string, string> Assignments { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ModGrouping? CopiedFrom { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? CopiedRootLabel { get; set; }
 
         [JsonIgnore]
         public string StorePath { get; set; } = String.Empty;
@@ -37,6 +42,8 @@ namespace Stardrop.Models
                     {
                         store.Categories = loaded.Categories ?? new List<string>();
                         store.Assignments = loaded.Assignments ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        store.CopiedFrom = loaded.CopiedFrom;
+                        store.CopiedRootLabel = loaded.CopiedRootLabel;
                     }
                 }
             }
@@ -74,6 +81,63 @@ namespace Stardrop.Models
         public IEnumerable<string> OrderedCategories
         {
             get { return Categories.OrderBy(category => category, StringComparer.CurrentCultureIgnoreCase); }
+        }
+
+        internal void ReplaceAssignmentsFromGrouping(IReadOnlyDictionary<string, string> assignments, ModGrouping source, string? rootLabel)
+        {
+            var replacement = new CustomCategoryStore
+            {
+                Assignments = new Dictionary<string, string>(Assignments, StringComparer.OrdinalIgnoreCase),
+                CopiedFrom = source,
+                CopiedRootLabel = rootLabel
+            };
+            foreach (var (uniqueId, path) in assignments)
+            {
+                replacement.Assignments.Remove(uniqueId);
+                var category = Normalize(path);
+                if (category.Length > 0)
+                {
+                    replacement.Assignments[uniqueId] = category;
+                }
+            }
+
+            var categories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var category in replacement.Assignments.Values)
+            {
+                for (var path = category; path.Length > 0;)
+                {
+                    categories.Add(path);
+                    var separator = path.LastIndexOf(Separator);
+                    path = separator < 0 ? String.Empty : path[..separator];
+                }
+            }
+            replacement.Categories = categories.OrderBy(path => path, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+            var target = Path.GetFullPath(StorePath);
+            var suffix = Guid.NewGuid().ToString("N");
+            var pending = target + "." + suffix + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            try
+            {
+                File.WriteAllText(pending, JsonSerializer.Serialize(replacement, new JsonSerializerOptions { WriteIndented = true }));
+                if (File.Exists(target))
+                {
+                    File.Replace(pending, target, target + ".before-copy-" + suffix + ".bak");
+                }
+                else
+                {
+                    File.Move(pending, target);
+                }
+            }
+            finally
+            {
+                File.Delete(pending);
+            }
+
+            Categories = replacement.Categories;
+            Assignments = replacement.Assignments;
+            CopiedFrom = source;
+            CopiedRootLabel = rootLabel;
         }
 
         public string Normalize(string name)

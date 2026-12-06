@@ -1207,6 +1207,33 @@ namespace Stardrop.Views
             await AssignCustomCategory(targets.ToList(), window.SelectedCategory);
         }
 
+        private async void CopyCategories_Click(object? sender, RoutedEventArgs e)
+        {
+            if (Program.settings.ModGroupingMethod != ModGrouping.Custom || _viewModel.Mods.Count == 0
+                || sender is not MenuItem { Tag: string mode, Header: string label }
+                || !Enum.TryParse<ModGrouping>(mode, out var source))
+            {
+                return;
+            }
+
+            var prompt = new MessageWindow(String.Format(
+                Program.translation.Get("ui.main_window.labels.copy_categories_confirm"), label));
+            if (!await prompt.ShowDialog<bool>(this))
+            {
+                return;
+            }
+
+            try
+            {
+                PreserveModGrid(() => _viewModel.CopyCustomCategories(source));
+            }
+            catch (Exception ex)
+            {
+                Program.helper.Log($"Could not copy custom categories from {source}: {ex}", Helper.Status.Alert);
+                await CreateWarningWindow(Program.translation.Get("ui.main_window.labels.copy_categories_failed"), Program.translation.Get("internal.ok"));
+            }
+        }
+
         private static Task RunCategoryMenuAction(ContextMenu menu, Func<Task> action)
         {
             // The popup restores focus to its previous row on close. Finish that before refreshing

@@ -37,6 +37,7 @@ namespace Stardrop.ViewModels
         private bool ShowWindowMenu { get; set; } = true;
 
         private readonly List<FolderGroupDescription> _folderGroupings = new() { new(isRoot: true) };
+        private readonly List<FolderGroupDescription> _copiedFolderGroupings = new() { new(isRoot: true, copied: true) };
         private DataGridPathGroupDescription _rootPathGrouping = new DataGridPathGroupDescription(nameof(Mod.RootPath));
         private DataGridPathGroupDescription _frameworkGrouping = new DataGridPathGroupDescription(nameof(Mod.FrameworkID));
         private DataGridPathGroupDescription _customCategoryRootGrouping = new DataGridPathGroupDescription(nameof(Mod.CustomCategoryRoot));
@@ -47,6 +48,8 @@ namespace Stardrop.ViewModels
             Comparer<Mod>.Create(CompareFolderGroups));
         private static readonly DataGridSortDescription RootFolderOrder = DataGridSortDescription.FromPath(
             nameof(Mod.RootPath), ListSortDirection.Ascending, Comparer<string>.Create(CompareFolderNames));
+        private static readonly DataGridSortDescription CopiedFolderOrder = DataGridSortDescription.FromComparer(
+            Comparer<Mod>.Create(CompareCopiedFolderGroups));
 
         private string _dragOverColor = "#ff9f2a";
         public string DragOverColor { get { return _dragOverColor; } set { this.RaiseAndSetIfChanged(ref _dragOverColor, value); } }
@@ -1528,6 +1531,45 @@ namespace Stardrop.ViewModels
         /// Re-reads every mod custom category from the store and rebuilds the grid groups. Used after a
         /// category is created or deleted, where more than the clicked mod can be affected.
         /// </summary>
+        internal void CopyCustomCategories(ModGrouping source)
+        {
+            if (source is not (ModGrouping.Folder or ModGrouping.FolderCondensed or ModGrouping.ContentPack)
+                || Mods.Count == 0)
+            {
+                return;
+            }
+
+            var rootLabel = source == ModGrouping.Folder ? GetCopiedRootLabel() : null;
+            var assignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            // Custom assignments share IDs across sources. Prefer the regular install if a mod has copies.
+            foreach (var mod in Mods.OrderBy(mod => mod.IsFromCollection))
+            {
+                var path = source switch
+                {
+                    ModGrouping.Folder => mod.ShowInRootFolderGroup ? rootLabel! : String.Join(CustomCategoryStore.Separator, mod.FolderGroupParts),
+                    ModGrouping.FolderCondensed => mod.RootPath,
+                    _ => mod.FrameworkID
+                };
+                assignments.TryAdd(mod.UniqueId, path);
+            }
+
+            Program.customCategories.ReplaceAssignmentsFromGrouping(assignments, source, rootLabel);
+            ReapplyCustomCategories();
+        }
+
+        private string GetCopiedRootLabel()
+        {
+            var label = Mod.ModsRootFolderGroup.ToString()!;
+            var used = Mods.Where(mod => !mod.ShowInRootFolderGroup).Select(mod => mod.FolderGroupParts[0])
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var candidate = label;
+            for (var suffix = 2; used.Contains(candidate); suffix++)
+            {
+                candidate = $"{label} ({suffix})";
+            }
+            return candidate;
+        }
+
         internal void ReapplyCustomCategories()
         {
             var uncategorized = Program.translation.Get("ui.main_window.menu_items.context.custom_category_none");
@@ -1569,8 +1611,11 @@ namespace Stardrop.ViewModels
 
         private sealed class FolderGroupDescription : DataGridPathGroupDescription
         {
-            internal FolderGroupDescription(bool isRoot) : base(nameof(Mod.Path))
+            private readonly bool _copied;
+
+            internal FolderGroupDescription(bool isRoot, bool copied = false) : base(copied ? nameof(Mod.CustomCategory) : nameof(Mod.Path))
             {
+                _copied = copied;
                 if (!isRoot)
                 {
                     // Match custom categories: show the parent's own mods before its child folders.
@@ -1581,14 +1626,26 @@ namespace Stardrop.ViewModels
             public override object GroupKeyFromItem(object item, int level, CultureInfo culture)
             {
                 var mod = (Mod)item;
-                if (mod.ShowInRootFolderGroup)
+                if (!_copied && mod.ShowInRootFolderGroup)
                 {
                     return level == 0 ? Mod.ModsRootFolderGroup : Mod.DirectCategoryGroup;
                 }
 
-                var parts = mod.FolderGroupParts;
+                var parts = _copied ? mod.CustomCategoryParts : mod.FolderGroupParts;
                 return level < parts.Length ? parts[level] : Mod.DirectCategoryGroup;
             }
+        }
+
+        private void AddFolderGroupings(List<DataGridPathGroupDescription> groupings, bool copied)
+        {
+            var descriptions = copied ? _copiedFolderGroupings : _folderGroupings;
+            var depth = Mods.Count == 0 ? 1 : Math.Max(1, Mods.Max(mod =>
+                copied ? mod.CustomCategoryParts.Length : mod.FolderGroupParts.Length));
+            while (descriptions.Count < depth)
+            {
+                descriptions.Add(new FolderGroupDescription(isRoot: false, copied: copied));
+            }
+            groupings.AddRange(descriptions.Take(depth));
         }
 
         internal void UpdateDataGridGrouping()
@@ -1605,12 +1662,7 @@ namespace Stardrop.ViewModels
                 switch (Program.settings.ModGroupingMethod)
                 {
                     case ModGrouping.Folder:
-                        var folderDepth = Mods.Count == 0 ? 1 : Mods.Max(mod => mod.ShowInRootFolderGroup ? 1 : mod.FolderGroupParts.Length);
-                        while (_folderGroupings.Count < folderDepth)
-                        {
-                            _folderGroupings.Add(new FolderGroupDescription(isRoot: false));
-                        }
-                        desiredGroupings.AddRange(_folderGroupings.Take(folderDepth));
+                        AddFolderGroupings(desiredGroupings, copied: false);
                         break;
                     case ModGrouping.FolderCondensed:
                         desiredGroupings.Add(_rootPathGrouping);
@@ -1619,6 +1671,11 @@ namespace Stardrop.ViewModels
                         desiredGroupings.Add(_frameworkGrouping);
                         break;
                     case ModGrouping.Custom:
+                        if (Program.customCategories.CopiedFrom is ModGrouping.Folder or ModGrouping.FolderCondensed)
+                        {
+                            AddFolderGroupings(desiredGroupings, copied: true);
+                            break;
+                        }
                         desiredGroupings.Add(_customCategoryRootGrouping);
                         desiredGroupings.Add(_customCategorySubGrouping);
                         if (Mods.Any(mod => mod.HasThirdCustomCategoryLevel))
@@ -1825,6 +1882,12 @@ namespace Stardrop.ViewModels
         {
             var sorts = DataView.SortDescriptions;
             var mode = Program.settings.ModGroupingMethod;
+            var useCopiedOrder = mode == ModGrouping.Custom
+                && Program.customCategories.CopiedFrom is (ModGrouping.Folder or ModGrouping.FolderCondensed);
+            if (!useCopiedOrder)
+            {
+                sorts.Remove(CopiedFolderOrder);
+            }
             if (mode != ModGrouping.Folder)
             {
                 sorts.Remove(FolderOrder);
@@ -1836,7 +1899,11 @@ namespace Stardrop.ViewModels
 
             // Avalonia creates groups in row order. Sort by folder first, then apply the
             // user's column sorting to rows that share the same displayed folder.
-            if (mode == ModGrouping.Folder && !sorts.Contains(FolderOrder))
+            if (useCopiedOrder && !sorts.Contains(CopiedFolderOrder))
+            {
+                sorts.Insert(0, CopiedFolderOrder);
+            }
+            else if (mode == ModGrouping.Folder && !sorts.Contains(FolderOrder))
             {
                 sorts.Insert(0, FolderOrder);
             }
@@ -1851,9 +1918,27 @@ namespace Stardrop.ViewModels
         }
 
         private static int CompareFolderGroups(Mod? left, Mod? right)
+            => CompareFolderParts(left?.FolderGroupParts, right?.FolderGroupParts);
+
+        private static int CompareCopiedFolderGroups(Mod? left, Mod? right)
         {
-            var leftParts = left?.FolderGroupParts ?? Array.Empty<string>();
-            var rightParts = right?.FolderGroupParts ?? Array.Empty<string>();
+            if (Program.customCategories.CopiedRootLabel is string rootLabel)
+            {
+                var rootOrder = String.Equals(right?.CustomCategory, rootLabel, StringComparison.Ordinal)
+                    .CompareTo(String.Equals(left?.CustomCategory, rootLabel, StringComparison.Ordinal));
+                if (rootOrder != 0)
+                {
+                    return rootOrder;
+                }
+            }
+
+            return CompareFolderParts(left?.CustomCategoryParts, right?.CustomCategoryParts);
+        }
+
+        private static int CompareFolderParts(string[]? left, string[]? right)
+        {
+            var leftParts = left ?? Array.Empty<string>();
+            var rightParts = right ?? Array.Empty<string>();
             for (var level = 0; level < Math.Min(leftParts.Length, rightParts.Length); level++)
             {
                 var order = CompareFolderNames(leftParts[level], rightParts[level]);
