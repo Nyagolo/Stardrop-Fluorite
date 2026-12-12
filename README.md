@@ -2,7 +2,7 @@
 
 [English](#stardrop-fluorite-edition)
 
-当前改版版本：**1.0.5**。查看[本次更新说明](RELEASE-NOTES-1.0.5.md)。
+当前改版版本：**1.0.6**。查看[本次更新说明](RELEASE-NOTES-1.0.6.md)。
 
 这是基于 [Floogen/Stardrop](https://github.com/Floogen/Stardrop) 的非官方改版，用于管理《星露谷物语》的 SMAPI 模组。发布包基于上游 1.11.0 开发分支的 [e899ee7](https://github.com/Floogen/Stardrop/commit/e899ee7a6ffa3479d247e5626672e5d8c297f48e) 制作。保留原项目的 [GPL-3.0 许可证](LICENSE) 和[项目说明及贡献者名单](README.upstream.md)。
 
@@ -46,6 +46,7 @@ East Scarp NPCs
 ## 你可能需要知道的操作
 
 - **双击模组名称**，打开该模组所在的文件夹。
+- **键盘翻页**。空格或 PgDn 向下翻页，Shift + 空格或 PgUp 向上翻页，Home 和 End 跳到列表顶部和底部。
 - **双击备注栏**，打开完整的备注窗口，可查看和编辑长备注。单击备注栏可直接在列表中编辑。
 - **双击缩略图**，选择本地图片替换。没有图片时，双击「＋」即可添加。选图窗口会从该模组所在的文件夹开始。
 
@@ -71,7 +72,7 @@ East Scarp NPCs
 
 [简体中文](#stardrop-莹石版)
 
-Current fork version: **1.0.5**. See the [release notes](RELEASE-NOTES-1.0.5.md).
+Current fork version: **1.0.6**. See the [release notes](RELEASE-NOTES-1.0.6.md).
 
 This is an unofficial fork of [Floogen/Stardrop](https://github.com/Floogen/Stardrop), a SMAPI mod manager for Stardew Valley. The release is based on [commit e899ee7](https://github.com/Floogen/Stardrop/commit/e899ee7a6ffa3479d247e5626672e5d8c297f48e) from the upstream 1.11.0 development branch. See the original [GPL-3.0 license](LICENSE) and [project README and contributor credits](README.upstream.md).
 
@@ -115,6 +116,7 @@ East Scarp NPCs
 ### Shortcuts you might find useful
 
 - **Double-click a mod name** to open the folder where the mod is installed.
+- **Scroll with the keyboard.** Space or PgDn scrolls down, Shift + Space or PgUp scrolls up, and Home and End jump to the top and bottom of the list.
 - **Double-click a note cell** to read or edit the full note in a separate window. Single-click to edit it directly in the list.
 - **Double-click a thumbnail** to replace it with a local image. If the mod has no thumbnail, double-click **+** to add one. The image picker starts in the mod’s folder.
 
