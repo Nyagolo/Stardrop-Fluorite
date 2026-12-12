@@ -52,7 +52,46 @@ namespace Stardrop.Views
         internal static void AttachGroupInput(DataGrid grid)
         {
             grid.AddHandler(InputElement.KeyDownEvent, OnGroupKey, RoutingStrategies.Tunnel);
+            grid.AddHandler(InputElement.KeyDownEvent, (_, args) => HandleScrollKey(grid, args), RoutingStrategies.Tunnel);
             grid.AddHandler(InputElement.PointerPressedEvent, OnGroupDoubleClick, RoutingStrategies.Tunnel);
+        }
+
+        internal static void HandleScrollKey(DataGrid grid, KeyEventArgs args)
+        {
+            var reverseSpace = args.Key == Key.Space && args.KeyModifiers == KeyModifiers.Shift;
+            if (args.Handled || (args.KeyModifiers != KeyModifiers.None && !reverseSpace)
+                || args.Key is not (Key.Space or Key.PageDown or Key.PageUp or Key.Home or Key.End))
+            {
+                return;
+            }
+
+            if (args.Source is IVisual source
+                && (source.FindAncestorOfType<TextBox>(includeSelf: true) is not null
+                    || source.FindAncestorOfType<ComboBox>(includeSelf: true) is not null
+                    || (args.Key == Key.Space && source.FindAncestorOfType<Button>(includeSelf: true) is not null)))
+            {
+                return;
+            }
+
+            var bar = grid.GetVisualDescendants().OfType<ScrollBar>()
+                .FirstOrDefault(control => control.Name == "PART_VerticalScrollbar");
+            if (bar is null || ScrollVertically is null)
+            {
+                return;
+            }
+
+            // Leave a little of the previous page visible, as browsers do.
+            var page = Math.Max(0, (double)CellsHeight.GetValue(grid)! * 0.9);
+            var offset = args.Key switch
+            {
+                Key.Home => bar.Minimum,
+                Key.End => bar.Maximum,
+                Key.PageUp => bar.Value - page,
+                Key.Space when reverseSpace => bar.Value - page,
+                _ => bar.Value + page
+            };
+            args.Handled = true;
+            SetOffset(grid, bar, offset);
         }
 
         private static void OnGroupKey(object? sender, KeyEventArgs args)

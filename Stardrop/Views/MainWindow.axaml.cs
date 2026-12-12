@@ -503,6 +503,11 @@ namespace Stardrop.Views
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
         {
+            if (ReferenceEquals(e.Source, this))
+            {
+                ModGridViewport.HandleScrollKey(this.FindControl<DataGrid>("modGrid"), e);
+            }
+
             if (e.Key == Key.LeftShift || e.Key == Key.RightShift)
             {
                 _shiftPressed = true;
