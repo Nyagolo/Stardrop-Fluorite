@@ -692,7 +692,7 @@ namespace Stardrop.Views
 
             _viewModel.EvaluateRequirements();
             _viewModel.UpdateEndorsements();
-            _viewModel.UpdateFilter();
+            PreserveModGrid(_viewModel.UpdateFilter);
 
             _viewModel.DragOverColor = "#ff9f2a";
         }
@@ -1536,11 +1536,9 @@ namespace Stardrop.Views
 
                 if (hasDeletedAMod)
                 {
-                    // Update the current profile
-                    UpdateProfile(GetCurrentProfile());
-
                     PreserveModGrid(() =>
                     {
+                        UpdateProfile(GetCurrentProfile());
                         _viewModel.DiscoverMods(Pathing.defaultModPath);
                         _viewModel.EnableModsByProfile(GetCurrentProfile());
                     });
@@ -1861,7 +1859,7 @@ namespace Stardrop.Views
 
             _viewModel.EvaluateRequirements();
             _viewModel.UpdateEndorsements();
-            _viewModel.UpdateFilter();
+            PreserveModGrid(_viewModel.UpdateFilter);
         }
 
         private void EnabledBox_Clicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -2287,7 +2285,7 @@ namespace Stardrop.Views
 
             _viewModel.EvaluateRequirements();
             _viewModel.UpdateEndorsements();
-            _viewModel.UpdateFilter();
+            PreserveModGrid(_viewModel.UpdateFilter);
         }
 
         private async Task DisplaySettingsWindow()
@@ -2361,21 +2359,24 @@ namespace Stardrop.Views
             var profileComboBox = this.FindControl<ComboBox>("profileComboBox");
             var selectedProfile = profileComboBox.SelectedItem as Profile;
 
-            _viewModel.DiscoverMods(Pathing.defaultModPath);
-
-            // Applied by hand where the profile survived, as it is the same instance and reassigning it would raise
-            // nothing, leaving every freshly discovered mod disabled
-            if (selectedProfile is not null && _editorView.Profiles.Contains(selectedProfile))
+            PreserveModGrid(() =>
             {
-                _viewModel.EnableModsByProfile(selectedProfile);
-            }
-            else
-            {
-                profileComboBox.SelectedIndex = 0;
-            }
+                _viewModel.DiscoverMods(Pathing.defaultModPath);
 
-            _viewModel.RefreshModCounts();
-            _viewModel.UpdateFilter();
+                // Applied by hand where the profile survived, as it is the same instance and reassigning it would raise
+                // nothing, leaving every freshly discovered mod disabled
+                if (selectedProfile is not null && _editorView.Profiles.Contains(selectedProfile))
+                {
+                    _viewModel.EnableModsByProfile(selectedProfile);
+                }
+                else
+                {
+                    profileComboBox.SelectedIndex = 0;
+                }
+
+                _viewModel.RefreshModCounts();
+                _viewModel.UpdateFilter();
+            });
 
             RefreshCollectionUpdateCount();
         }
@@ -2650,8 +2651,11 @@ namespace Stardrop.Views
                 // afterwards, as an update check has no business reverting a pending change
                 var pendingProfileState = _viewModel.ShowSaveProfileChanges ? _viewModel.Mods.Select(m => (Reference: m.ToReference(), m.IsEnabled)).ToList() : null;
 
-                _viewModel.DiscoverMods(Pathing.defaultModPath);
-                _viewModel.EnableModsByProfile(GetCurrentProfile());
+                PreserveModGrid(() =>
+                {
+                    _viewModel.DiscoverMods(Pathing.defaultModPath);
+                    _viewModel.EnableModsByProfile(GetCurrentProfile());
+                });
 
                 if (pendingProfileState is not null)
                 {
@@ -2773,7 +2777,7 @@ namespace Stardrop.Views
 
             _viewModel.EvaluateRequirements();
             _viewModel.UpdateEndorsements();
-            _viewModel.UpdateFilter();
+            PreserveModGrid(_viewModel.UpdateFilter);
         }
 
         private async Task HandleNexusConnection()
@@ -2832,11 +2836,11 @@ namespace Stardrop.Views
 
         private async Task HandleModListRefresh()
         {
-            // Refresh mod list
-            _viewModel.DiscoverMods(Pathing.defaultModPath);
-
-            // Refresh enabled mods
-            _viewModel.EnableModsByProfile(GetCurrentProfile());
+            PreserveModGrid(() =>
+            {
+                _viewModel.DiscoverMods(Pathing.defaultModPath);
+                _viewModel.EnableModsByProfile(GetCurrentProfile());
+            });
 
             // Refresh cached mods
             await GetCachedModUpdates(_viewModel.Mods.ToList(), skipCacheCheck: true);
@@ -2848,7 +2852,7 @@ namespace Stardrop.Views
             await CheckForNexusConnection();
 
             // Hide the required mods
-            _viewModel.HideRequiredMods();
+            PreserveModGrid(_viewModel.HideRequiredMods);
         }
 
         internal async Task<NXMLinkResult> ProcessNXMLink(NXM nxmLink)
@@ -2955,7 +2959,7 @@ namespace Stardrop.Views
 
                 _viewModel.EvaluateRequirements();
                 _viewModel.UpdateEndorsements();
-                _viewModel.UpdateFilter();
+                PreserveModGrid(_viewModel.UpdateFilter);
 
                 // Let the user know that the mod was installed via NXM
                 await CreateWarningWindow(String.Format(Program.translation.Get("ui.message.succeeded_nexus_install"), modDetails.Name), Program.translation.Get("internal.ok"));
@@ -4048,11 +4052,11 @@ namespace Stardrop.Views
             // Cache the local data
             File.WriteAllText(Pathing.GetDataCachePath(), JsonSerializer.Serialize(localDataCache, new JsonSerializerOptions() { WriteIndented = true }));
 
-            // Refresh mod list
-            _viewModel.DiscoverMods(Pathing.defaultModPath);
-
-            // Refresh enabled mods
-            _viewModel.EnableModsByProfile(GetCurrentProfile());
+            PreserveModGrid(() =>
+            {
+                _viewModel.DiscoverMods(Pathing.defaultModPath);
+                _viewModel.EnableModsByProfile(GetCurrentProfile());
+            });
 
             // Handle automatically enabling the added mods, if the setting is enabled
             if (Program.settings.EnableModsOnAdd is true)

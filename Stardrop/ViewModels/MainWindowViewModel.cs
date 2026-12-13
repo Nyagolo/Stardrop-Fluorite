@@ -86,6 +86,18 @@ namespace Stardrop.ViewModels
         private bool _showUpdatableMods;
         // Refreshes the counts as well as the grid, as this now widens the source scope both of them read
         public bool ShowUpdatableMods { get { return _showUpdatableMods; } set { _showUpdatableMods = value; UpdateFilter(); RefreshModCounts(); } }
+        private bool _onlyMissingRequirements;
+        public bool OnlyMissingRequirements
+        {
+            get => _onlyMissingRequirements;
+            set
+            {
+                if (value == _onlyMissingRequirements) return;
+                this.RaiseAndSetIfChanged(ref _onlyMissingRequirements, value);
+                UpdateFilter();
+            }
+        }
+
         private bool _onlyRecentInstalls;
         public bool OnlyRecentInstalls
         {
@@ -1775,6 +1787,12 @@ namespace Stardrop.ViewModels
             if (PassesSourceFilter(mod) is false)
             {
                 return false;
+            }
+
+            // Temporarily show all missing requirements within the current source.
+            if (OnlyMissingRequirements)
+            {
+                return mod.MissingRequirements?.Count > 0;
             }
 
             if (_disabledModFilter == DisplayFilter.ShowEnabled && !mod.IsEnabled)

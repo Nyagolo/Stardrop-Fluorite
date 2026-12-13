@@ -128,6 +128,7 @@
   "ui.main_window.buttons.copy_categories": "复制分类…",
   "ui.main_window.labels.copy_categories_confirm": "从「{0}」复制分类？这会替换当前已扫描模组的自定义归类，并自动备份原分类记录。",
   "ui.main_window.labels.copy_categories_failed": "复制分类失败。请检查 Stardrop 数据目录的写入权限。",
+  "ui.main_window.buttons.only_missing_requirements": "缺少前置",
   "ui.main_window.buttons.recent_installs": "最近安装",
   "ui.main_window.combobox.recent_installs_one_day": "一天",
   "ui.main_window.combobox.recent_installs_three_days": "三天",

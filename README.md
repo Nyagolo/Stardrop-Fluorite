@@ -2,7 +2,7 @@
 
 [English](#stardrop-fluorite-edition)
 
-当前改版版本：**1.0.6**。查看[本次更新说明](RELEASE-NOTES-1.0.6.md)。
+当前改版版本：**1.0.7**。查看[本次更新说明](RELEASE-NOTES-1.0.7.md)。
 
 这是基于 [Floogen/Stardrop](https://github.com/Floogen/Stardrop) 的非官方改版，用于管理《星露谷物语》的 SMAPI 模组。发布包基于上游 1.11.0 开发分支的 [e899ee7](https://github.com/Floogen/Stardrop/commit/e899ee7a6ffa3479d247e5626672e5d8c297f48e) 制作。保留原项目的 [GPL-3.0 许可证](LICENSE) 和[项目说明及贡献者名单](README.upstream.md)。
 
@@ -13,6 +13,7 @@
 - **自定义分类**：可在设置中开启，不改变原有文件夹目录。右键菜单按父子分类分层显示。
 - **复制分类**：在自定义分类模式下，可从「按文件夹」「按根文件夹」或「按内容包归属」复制归类。应用前会备份原自定义分类记录。
 - **文件夹分类**：按目录分层显示，单模组子文件夹并入父分类。同一层按方括号、中文、英文及其他的顺序排列。通过右键菜单可以移动模组到其他分类文件夹。
+- **缺少前置** 在当前来源中查看缺少必需依赖的模组，包括未启用的模组。再次点击可恢复原筛选。
 - **最近安装**：点击列表底部的「最近安装」，可筛选最近一天、三天或一周安装的模组。自定义分类模式会隐藏按钮并清除这一筛选。
 - **同文件夹一起处理**：可选择「同时包含同文件夹下的其他模组」，快速整理同一模组的多个组件。
 - **批量操作**：支持多选模组进行分类、删除等操作。也可以打开「分类管理」，选好分类后点「应用到所选模组」，并按需勾选「同时包含同文件夹下的其他模组」。
@@ -72,7 +73,7 @@ East Scarp NPCs
 
 [简体中文](#stardrop-莹石版)
 
-Current fork version: **1.0.6**. See the [release notes](RELEASE-NOTES-1.0.6.md).
+Current fork version: **1.0.7**. See the [release notes](RELEASE-NOTES-1.0.7.md).
 
 This is an unofficial fork of [Floogen/Stardrop](https://github.com/Floogen/Stardrop), a SMAPI mod manager for Stardew Valley. The release is based on [commit e899ee7](https://github.com/Floogen/Stardrop/commit/e899ee7a6ffa3479d247e5626672e5d8c297f48e) from the upstream 1.11.0 development branch. See the original [GPL-3.0 license](LICENSE) and [project README and contributor credits](README.upstream.md).
 
@@ -83,6 +84,7 @@ This is an unofficial fork of [Floogen/Stardrop](https://github.com/Floogen/Star
 - **Custom categories**: Enable them in Settings to organize mods without changing your folder structure. The right-click menu groups subcategories under their parents.
 - **Copy categories**: In Custom Categories mode, copy your grouping from Folder, Folder (Condensed), or Content Pack. Stardrop backs up your current custom categories before applying the copy.
 - **Folder-based categories**: Browse nested folders, with single-mod subfolders rolled into their parents. Sibling categories sort with bracketed names first, Chinese names next, and English and other names last. Use the right-click menu to move mods to another category folder.
+- **Missing dependencies** shows mods in the current source that lack required dependencies, including disabled mods. Click again to restore your filters.
 - **Recently Installed**: Filter the list to mods installed in the past day, three days, or week. Custom Categories mode hides the button and clears this filter.
 - **Include other mods in the same folder**: Organize multiple components of a mod together using the same-folder option.
 - **Batch operations**: Select multiple mods to categorize or delete them together. You can also open category management, choose a category, and apply it to the selected mods, optionally including other mods in the same folders.

@@ -730,6 +730,9 @@
 				<ComboBoxItem Content="{i18n:Translate ui.main_window.combobox.show_enabled_mods}" />
 			</ComboBox>
 			<CheckBox Name="showUpdatableMods" Content="{i18n:Translate ui.main_window.buttons.show_updatable_mods}" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="7 0 0 0" Classes="OptionClickbox"/>
+			<ToggleButton Name="missingRequirementsButton" Content="{i18n:Translate ui.main_window.buttons.only_missing_requirements}"
+				IsChecked="{Binding OnlyMissingRequirements, Mode=TwoWay}" VerticalAlignment="Center" Margin="7 0 0 0"
+				Foreground="{DynamicResource ThemeForegroundBrush}" BorderBrush="{DynamicResource HighlightBrush}"/>
 			<StackPanel Name="recentInstallFilter" IsVisible="{Binding !ShowCategoryManagement}" Orientation="Horizontal" Spacing="4" Margin="7 0 0 0">
 				<ToggleButton Name="recentInstallButton" Content="{i18n:Translate ui.main_window.buttons.recent_installs}"
 					IsChecked="{Binding OnlyRecentInstalls, Mode=TwoWay}" VerticalAlignment="Center"

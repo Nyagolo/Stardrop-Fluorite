@@ -321,6 +321,7 @@ namespace Stardrop.Views
         internal static void Preserve(DataGrid grid, DataGridCollectionView view, Action update, Func<string, string>? rename = null)
         {
             rename ??= path => path;
+            if (grid.GetVisualRoot() is ILayoutRoot initialRoot) initialRoot.LayoutManager.ExecuteLayoutPass();
             var grouping = view.GroupDescriptions.FirstOrDefault()?.PropertyName;
             var groups = RealGroups(view.Groups).ToDictionary(pair => pair.Group, pair => rename(pair.Path));
             var collapsed = groups.Where(pair => GetGroupInfo?.Invoke(grid, new object[] { pair.Key }) is object info
@@ -342,6 +343,42 @@ namespace Stardrop.Views
                 })
                 .OfType<Anchor>()
                 .ToList();
+
+            // If a whole screen is moved or deleted, keep the nearest surviving
+            // visible neighbour. Skip collapsed branches and virtual headers.
+            var neighbours = new List<Anchor>();
+            if (anchors is { Count: > 0 })
+            {
+                var first = (int)FirstScrollingSlot.GetValue(DisplayData.GetValue(grid))!;
+                var count = (int)SlotCount.GetValue(grid)!;
+                if (first >= 0 && first < count)
+                {
+                    var before = first;
+                    var after = first;
+                    for (int i = 0; i < anchors.Count + 32; i++)
+                    {
+                        if (after >= 0 && after < count)
+                        {
+                            after = (int)NextVisibleSlot.Invoke(grid, new object[] { after })!;
+                            AddNeighbour(after);
+                        }
+                        if (before > 0)
+                        {
+                            before = (int)PreviousVisibleSlot.Invoke(grid, new object[] { before })!;
+                            AddNeighbour(before);
+                        }
+                    }
+                    void AddNeighbour(int slot)
+                    {
+                        if (slot < 0 || slot >= count) return;
+                        var item = ItemFromSlot.Invoke(grid, new object[] { slot, 0 });
+                        if (item is Mod mod)
+                            neighbours.Add(new Anchor(KeyFor(mod, rename), null, 0));
+                        else if (item is DataGridCollectionViewGroup group && groups.TryGetValue(group, out var path))
+                            neighbours.Add(new Anchor(null, path, 0));
+                    }
+                }
+            }
 
             update();
 
@@ -373,7 +410,7 @@ namespace Stardrop.Views
             var rows = view.OfType<Mod>().ToLookup(mod => KeyFor(mod, path => path));
             // Try surviving rows before headers. A heading high above the surviving rows may
             // now be at the end of a shrunken group and cannot preserve the same reading position.
-            foreach (var anchor in (anchors ?? Enumerable.Empty<Anchor>()).OrderBy(anchor => anchor.Row is null))
+            foreach (var anchor in (anchors ?? Enumerable.Empty<Anchor>()).OrderBy(anchor => anchor.Row is null).Concat(neighbours))
             {
                 object? item = anchor.Row is RowKey row ? rows[row].FirstOrDefault()
                     : anchor.Group is string path && currentGroups.TryGetValue(path, out var group) ? group : null;
@@ -395,8 +432,18 @@ namespace Stardrop.Views
                 }
                 if (scrollBar is not null)
                 {
-                    SetOffset(grid, scrollBar, scrollBar.Value + element.Bounds.Top - anchor.Top);
-                    root.LayoutManager.ExecuteLayoutPass();
+                    // Virtual rows can change height when they are first measured.
+                    for (int pass = 0; pass < 3 && element != null; pass++)
+                    {
+                        var delta = element.Bounds.Top - anchor.Top;
+                        if (Math.Abs(delta) < 0.5) break;
+                        var previous = scrollBar.Value;
+                        SetOffset(grid, scrollBar, previous + delta);
+                        root.LayoutManager.ExecuteLayoutPass();
+                        if (Math.Abs(previous - scrollBar.Value) < 0.1) break;
+                        element = FindDisplayedItem(presenter, item);
+                    }
+                    if (element == null) continue;
                 }
                 return;
             }
