@@ -129,6 +129,8 @@
   "ui.main_window.labels.copy_categories_confirm": "Copy categories from {0}? This replaces custom assignments for the scanned mods and backs up the previous categories.",
   "ui.main_window.labels.copy_categories_failed": "Could not copy categories. Check that Stardrop can write to its data folder.",
   "ui.main_window.buttons.only_missing_requirements": "Missing dependencies",
+  "ui.main_window.buttons.recent_enables": "Recently Enabled",
+  "ui.main_window.combobox.recent_enables_week": "7 days",
   "ui.main_window.buttons.recent_installs": "Recently Installed",
   "ui.main_window.combobox.recent_installs_one_day": "1 day",
   "ui.main_window.combobox.recent_installs_three_days": "3 days",

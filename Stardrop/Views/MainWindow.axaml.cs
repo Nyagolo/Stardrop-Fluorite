@@ -958,6 +958,7 @@ namespace Stardrop.Views
             }
 
             // Enable / disable every target mod based on the clicked mod.
+            var previouslyOff = _viewModel.CaptureDisabledMods();
             selectedMod.IsEnabled = !selectedMod.IsEnabled;
             foreach (var mod in mods)
             {
@@ -972,6 +973,7 @@ namespace Stardrop.Views
                 }
             }
 
+            _viewModel.RecordEnabledMods(previouslyOff);
             if (Program.settings.ShouldAutomaticallySaveProfileChanges)
             {
                 UpdateProfile(GetCurrentProfile());
@@ -1111,6 +1113,14 @@ namespace Stardrop.Views
                 items = CategoryMenu.Build(ModGroupMover.GetTargets(_viewModel.Mods, mod),
                     Path.DirectorySeparatorChar, group => RunCategoryMenuAction(contextMenu, () => MoveModToGroup(targets, group)),
                     Program.translation.Get("ui.main_window.menu_items.context.move_to_group_empty"));
+                if (targets.Any(m => !m.IsFromCollection && m.ModFileInfo.Directory?.Parent is DirectoryInfo parent
+                    && !String.Equals(parent.FullName, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Pathing.defaultModPath)), StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (items.Count == 1 && !items[0].IsEnabled) items.Clear();
+                    var rootItem = new MenuItem { Header = Program.translation.Get("ui.main_window.labels.mods_root_folder") + " (Mods)" };
+                    rootItem.Click += async (_, _) => await RunCategoryMenuAction(contextMenu, () => MoveModToGroup(targets, ModGroupMover.RootTarget));
+                    items.Insert(0, rootItem);
+                }
             }
 
             moveToGroupItem.Items = items;
@@ -1372,9 +1382,11 @@ namespace Stardrop.Views
                 return;
             }
 
+            var targetLabel = targetGroup == ModGroupMover.RootTarget
+                ? Program.translation.Get("ui.main_window.labels.mods_root_folder") + " (Mods)" : targetGroup;
             var confirmationText = mods.Count == 1
-                ? String.Format(Program.translation.Get("ui.main_window.menu_items.context.move_to_group_confirm"), mods[0].Name, targetGroup)
-                : String.Format(Program.translation.Get("ui.main_window.menu_items.context.move_to_group_confirm_multiple"), mods.Count, targetGroup);
+                ? String.Format(Program.translation.Get("ui.main_window.menu_items.context.move_to_group_confirm"), mods[0].Name, targetLabel)
+                : String.Format(Program.translation.Get("ui.main_window.menu_items.context.move_to_group_confirm_multiple"), mods.Count, targetLabel);
             var confirmation = new MessageWindow(confirmationText);
             if (await confirmation.ShowDialog<bool>(this) is false)
             {
@@ -1893,6 +1905,9 @@ namespace Stardrop.Views
                     }
                 }
 
+                // The checkbox binding has already changed the clicked row.
+                var previouslyOff = _viewModel.CaptureDisabledMods();
+                if (clickedMod.IsEnabled) previouslyOff.Add(clickedMod);
                 // Enable / disable all selected mods based on the clicked mod
                 foreach (Mod mod in modGrid.SelectedItems)
                 {
@@ -1915,6 +1930,7 @@ namespace Stardrop.Views
                 if (clickedMod.IsEnabled)
                 {
                     _viewModel.DisableDuplicatesOf(modGrid.SelectedItems.OfType<Mod>().ToList());
+                    _viewModel.RecordEnabledMods(previouslyOff);
                 }
             }
 
@@ -2712,6 +2728,7 @@ namespace Stardrop.Views
             if (enableState)
             {
                 _viewModel.ResolveEnabledDuplicates();
+                _viewModel.RecordEnabledMods(targetMods);
             }
 
             // Outside the branch above, as the footer follows the enabled count in both directions. Only the enable

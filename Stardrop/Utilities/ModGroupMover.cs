@@ -13,6 +13,8 @@ namespace Stardrop.Utilities
     /// </summary>
     internal static class ModGroupMover
     {
+        internal const string RootTarget = ".";
+
         internal static IEnumerable<string> GetTargets(IEnumerable<Mod> mods, Mod clicked)
         {
             if (String.IsNullOrWhiteSpace(Pathing.defaultModPath))
@@ -64,9 +66,9 @@ namespace Stardrop.Utilities
             }
 
             var segments = targetGroup.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (Path.IsPathRooted(targetGroup) || segments.Any(segment =>
+            if (targetGroup != RootTarget && (Path.IsPathRooted(targetGroup) || segments.Any(segment =>
                 String.IsNullOrWhiteSpace(segment) || segment is "." or ".."
-                || segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+                || segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)))
             {
                 error = "the target group name is not valid";
                 return false;
@@ -96,7 +98,7 @@ namespace Stardrop.Utilities
             }
 
             var targetRoot = Path.GetFullPath(Path.Combine(modsRoot, targetGroup));
-            if (!targetRoot.StartsWith(modsRoot + separator, StringComparison.OrdinalIgnoreCase))
+            if (targetGroup != RootTarget && !targetRoot.StartsWith(modsRoot + separator, StringComparison.OrdinalIgnoreCase))
             {
                 error = "the target group is outside the mods folder";
                 return false;

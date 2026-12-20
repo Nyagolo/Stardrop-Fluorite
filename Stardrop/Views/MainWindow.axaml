@@ -746,6 +746,19 @@
 					<ComboBoxItem Content="{i18n:Translate ui.main_window.combobox.recent_installs_one_week}"/>
 				</ComboBox>
 			</StackPanel>
+			<StackPanel Name="recentEnableFilter" Orientation="Horizontal" Spacing="4" Margin="7 0 0 0">
+				<ToggleButton Name="recentEnableButton" Content="{i18n:Translate ui.main_window.buttons.recent_enables}"
+					IsChecked="{Binding OnlyRecentEnables, Mode=TwoWay}" VerticalAlignment="Center"
+					Foreground="{DynamicResource ThemeForegroundBrush}" BorderBrush="{DynamicResource HighlightBrush}"/>
+				<ComboBox Name="recentEnableRange" IsVisible="{Binding OnlyRecentEnables}"
+					SelectedIndex="{Binding RecentEnableRangeIndex, Mode=TwoWay}" VerticalAlignment="Center"
+					Background="{DynamicResource ThemeBackgroundBrush}" Foreground="{DynamicResource ThemeForegroundBrush}"
+					BorderBrush="{DynamicResource HighlightBrush}">
+					<ComboBoxItem Content="{i18n:Translate ui.main_window.combobox.recent_installs_one_day}"/>
+					<ComboBoxItem Content="{i18n:Translate ui.main_window.combobox.recent_installs_three_days}"/>
+					<ComboBoxItem Content="{i18n:Translate ui.main_window.combobox.recent_enables_week}"/>
+				</ComboBox>
+			</StackPanel>
 			<CheckBox Name="showAllModSources" Content="{i18n:Translate ui.main_window.buttons.show_all_mod_sources}" ToolTip.Tip="{i18n:Translate ui.main_window.tooltips.show_all_mod_sources}" IsVisible="{Binding HasCollectionMods}" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="7 0 0 0" Classes="OptionClickbox"/>
 		</DockPanel>
 		<Border Grid.Row="5" Grid.ColumnSpan="2" BorderBrush="{DynamicResource HighlightBrush}" BorderThickness="0 2 0 0">

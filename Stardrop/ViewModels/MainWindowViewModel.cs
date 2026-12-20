@@ -98,6 +98,80 @@ namespace Stardrop.ViewModels
             }
         }
 
+        private static string EnableHistoryPath => Path.Combine(Path.GetDirectoryName(Pathing.GetCustomCategoriesPath())!, "RecentEnables.json");
+        private static string EnableKey(Mod mod) => $"{mod.SourceId}\n{mod.UniqueId}";
+        private Dictionary<string,DateTime>? _enableHistory;
+        private Dictionary<string,DateTime> EnableHistory
+        {
+            get
+            {
+                if (_enableHistory != null) return _enableHistory;
+                var history = new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    if (File.Exists(EnableHistoryPath))
+                    {
+                        var saved = JsonSerializer.Deserialize<Dictionary<string,DateTime>>(File.ReadAllText(EnableHistoryPath));
+                        if (saved != null)
+                            foreach (var pair in saved) history[pair.Key] = pair.Value;
+                    }
+                }
+                catch (Exception ex) { Program.helper.Log($"Cannot read recent enables: {ex.Message}"); }
+                return _enableHistory = history;
+            }
+        }
+
+        internal List<Mod> CaptureDisabledMods() => Mods.Where(m => !m.IsEnabled).ToList();
+
+        internal void RecordEnabledMods(IEnumerable<Mod> previouslyOff)
+        {
+            var now = DateTime.UtcNow;
+            var changed = false;
+            foreach (var mod in previouslyOff.Where(m => m.IsEnabled && !m.IsHidden))
+            {
+                EnableHistory[EnableKey(mod)] = now;
+                changed = true;
+            }
+            if (!changed) return;
+            foreach (var key in EnableHistory.Where(p => p.Value < now.AddDays(-7)).Select(p => p.Key).ToList())
+                EnableHistory.Remove(key);
+            try
+            {
+                var file = EnableHistoryPath;
+                var temp = file + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(EnableHistory));
+                File.Move(temp, file, true);
+            }
+            catch (Exception ex) { Program.helper.Log($"Cannot save recent enables: {ex.Message}"); }
+        }
+
+        private bool _onlyRecentEnables;
+        public bool OnlyRecentEnables
+        {
+            get => _onlyRecentEnables;
+            set
+            {
+                if (value == _onlyRecentEnables) return;
+                this.RaiseAndSetIfChanged(ref _onlyRecentEnables, value);
+                if (value && OnlyMissingRequirements)
+                    this.RaiseAndSetIfChanged(ref _onlyMissingRequirements, false, nameof(OnlyMissingRequirements));
+                UpdateFilter();
+            }
+        }
+
+        private int _recentEnableRangeIndex;
+        public int RecentEnableRangeIndex
+        {
+            get => _recentEnableRangeIndex;
+            set
+            {
+                if (value is < 0 or > 2 || value == _recentEnableRangeIndex) return;
+                this.RaiseAndSetIfChanged(ref _recentEnableRangeIndex, value);
+                if (OnlyRecentEnables) UpdateFilter();
+            }
+        }
+        private int RecentEnableDays => RecentEnableRangeIndex switch { 1 => 3, 2 => 7, _ => 1 };
+
         private bool _onlyRecentInstalls;
         public bool OnlyRecentInstalls
         {
@@ -1812,6 +1886,10 @@ namespace Stardrop.ViewModels
             {
                 return false;
             }
+
+            if (OnlyRecentEnables && (!EnableHistory.TryGetValue(EnableKey(mod), out var enabledAt)
+                || enabledAt < DateTime.UtcNow.AddDays(-RecentEnableDays)))
+                return false;
 
             if (OnlyRecentInstalls && Program.settings.ModGroupingMethod != ModGrouping.Custom
                 && (mod.InstallTimestamp is not DateTime installedAt || installedAt < DateTime.Now.AddDays(-RecentInstallDays)))
