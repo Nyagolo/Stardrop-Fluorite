@@ -83,6 +83,57 @@ namespace Stardrop.ViewModels
         private DisplayFilter _disabledModFilter;
         public DisplayFilter DisabledModFilter { get { return _disabledModFilter; } set { _disabledModFilter = value; UpdateFilter(); } }
 
+        private static string HiddenUpdatesPath => Path.Combine(Path.GetDirectoryName(Pathing.GetCustomCategoriesPath())!, "HiddenUpdateMods.json");
+        private HashSet<string>? _hiddenUpdates;
+        private HashSet<string> HiddenUpdates
+        {
+            get
+            {
+                if (_hiddenUpdates != null) return _hiddenUpdates;
+                try
+                {
+                    var keys = File.Exists(HiddenUpdatesPath)
+                        ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(HiddenUpdatesPath)) : null;
+                    return _hiddenUpdates = new HashSet<string>(keys ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+                }
+                catch (Exception ex)
+                {
+                    Program.helper.Log($"Failed to load ignored mods: {ex.Message}");
+                    return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                }
+            }
+        }
+
+        internal bool HiddenFromUpdates(Mod mod) => HiddenUpdates.Contains(EnableKey(mod));
+
+        internal void SetHiddenFromUpdates(IEnumerable<Mod> mods, bool hide)
+        {
+            var next = new HashSet<string>(HiddenUpdates, StringComparer.OrdinalIgnoreCase);
+            if (_hiddenUpdates == null) throw new IOException("Cannot read ignored mods.");
+            foreach (var mod in mods)
+            {
+                if (hide) next.Add(EnableKey(mod));
+                else next.Remove(EnableKey(mod));
+            }
+            var path = HiddenUpdatesPath;
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(next));
+            File.Move(path + ".tmp", path, true);
+            _hiddenUpdates = next;
+            UpdateFilter();
+        }
+
+        private bool _showIgnoredMods;
+        public bool ShowIgnoredMods
+        {
+            get => _showIgnoredMods;
+            set
+            {
+                if (value == _showIgnoredMods) return;
+                this.RaiseAndSetIfChanged(ref _showIgnoredMods, value);
+                UpdateFilter();
+            }
+        }
+
         private bool _showUpdatableMods;
         // Refreshes the counts as well as the grid, as this now widens the source scope both of them read
         public bool ShowUpdatableMods { get { return _showUpdatableMods; } set { _showUpdatableMods = value; UpdateFilter(); RefreshModCounts(); } }
@@ -1858,6 +1909,9 @@ namespace Stardrop.ViewModels
                 return false;
             }
 
+            if (ShowIgnoredMods)
+                return HiddenFromUpdates(mod) || mod.IsUpdateIgnored;
+
             if (PassesSourceFilter(mod) is false)
             {
                 return false;
@@ -1882,7 +1936,7 @@ namespace Stardrop.ViewModels
                 return false;
             }
 
-            if (_showUpdatableMods && mod.HasActionableStatus is false)
+            if (_showUpdatableMods && (!mod.HasActionableStatus || HiddenFromUpdates(mod)))
             {
                 return false;
             }

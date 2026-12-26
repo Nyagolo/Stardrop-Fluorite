@@ -1079,8 +1079,34 @@ namespace Stardrop.Views
             var row = contextMenu.Parent?.Parent as DataGridRow;
             var mod = row?.DataContext as Mod;
             var targets = GetActionMods(mod);
+            var ignoreItem = contextMenu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag as string == "hide-from-updates");
+            if (ignoreItem != null)
+            {
+                ignoreItem.IsVisible = mod != null;
+                if (mod != null)
+                {
+                    var hide = !_viewModel.HiddenFromUpdates(mod);
+                    ignoreItem.Header = Program.translation.Get(hide ? "internal.hide_update_mod" : "internal.restore_update_mod");
+                    ignoreItem.CommandParameter = (contextMenu, targets, hide);
+                }
+            }
             PopulateMoveToGroupMenu(contextMenu, mod, targets);
             PopulateCustomCategoryMenu(contextMenu, targets);
+        }
+
+        private async void ToggleHiddenUpdateMod(object? sender, RoutedEventArgs e)
+        {
+            if ((sender as MenuItem)?.CommandParameter is not ValueTuple<ContextMenu,List<Mod>,bool> action) return;
+            action.Item1.Close();
+            try
+            {
+                PreserveModGrid(() => _viewModel.SetHiddenFromUpdates(action.Item2, action.Item3));
+            }
+            catch (Exception ex)
+            {
+                Program.helper.Log($"Unable to change ignored mods: {ex}");
+                await CreateWarningWindow(Program.translation.Get("internal.ignore_mod_failed"), Program.translation.Get("internal.ok"));
+            }
         }
 
         private void PopulateMoveToGroupMenu(ContextMenu contextMenu, Mod? mod, List<Mod> targets)
@@ -1631,6 +1657,7 @@ namespace Stardrop.Views
             try
             {
                 await GetCachedModUpdates(_viewModel.Mods.ToList(), skipCacheCheck: true);
+                if (_viewModel.ShowIgnoredMods) PreserveModGrid(_viewModel.UpdateFilter);
             }
             catch (Exception ex)
             {
