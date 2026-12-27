@@ -550,7 +550,8 @@
 							<MenuItem Header="{i18n:Translate ui.main_window.menu_items.context.show_authors_mods}" Click="ModGridMenuRow_ShowAuthorsMods" />
 							<MenuItem Header="{i18n:Translate ui.main_window.menu_items.context.clear_filter}" Click="ModGridMenuRow_ClearFilter" />
 						</MenuItem>
-						<MenuItem Header="{i18n:Translate ui.main_window.menu_items.context.options}">
+						<MenuItem Tag="mod-options" Header="{i18n:Translate ui.main_window.menu_items.context.options}">
+							<MenuItem Tag="hide-from-updates" Click="ToggleHiddenUpdateMod" />
 							<MenuItem Header="{Binding IgnoreUpdateText}" Click="ModGridMenuRow_IgnoreUpdate" IsVisible="{Binding HasNewerVersion}"/>
 							<MenuItem Header="{Binding ChangeStateText}" Click="ModGridMenuRow_ChangeState" IsVisible="{Binding !$parent[DataGrid].DataContext.AreModGroupsEnabled}" />
 							<MenuItem Header="{Binding ChangeStateText}" IsVisible="{Binding $parent[DataGrid].DataContext.AreModGroupsEnabled}">
@@ -559,7 +560,6 @@
 							</MenuItem>
 							<MenuItem Header="{i18n:Translate ui.main_window.menu_items.context.delete}" Click="ModGridMenuRow_Delete" />
 						</MenuItem>
-						<MenuItem Tag="hide-from-updates" Click="ToggleHiddenUpdateMod" />
 						<MenuItem Tag="move-to-group" Header="{i18n:Translate ui.main_window.menu_items.context.move_to_group}" />
 						<MenuItem Tag="custom-category" Header="{i18n:Translate ui.main_window.menu_items.context.custom_category}" />
 						<MenuItem Header="{i18n:Translate ui.main_window.menu_items.context.cancel}" />

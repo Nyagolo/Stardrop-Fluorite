@@ -1079,7 +1079,8 @@ namespace Stardrop.Views
             var row = contextMenu.Parent?.Parent as DataGridRow;
             var mod = row?.DataContext as Mod;
             var targets = GetActionMods(mod);
-            var ignoreItem = contextMenu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag as string == "hide-from-updates");
+            var options = contextMenu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag as string == "mod-options");
+            var ignoreItem = options?.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag as string == "hide-from-updates");
             if (ignoreItem != null)
             {
                 ignoreItem.IsVisible = mod != null;
